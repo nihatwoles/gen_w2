@@ -1,11 +1,24 @@
 """Tapşırıq 2: Çirkli datanın təmizlənməsi və cleaning_log.csv yaradılması."""
 import csv
+import re
 from pathlib import Path
 import pandas as pd
 
 NUMERIC_SID = "2026201231"
 DROP_DUPLICATES = True
 DROP_MISSING_AMOUNT = True
+DROP_NEGATIVE_AMOUNT = True
+
+
+def normalize_phone(val: str) -> str:
+    digits = re.sub(r"\D", "", str(val))
+    if digits.startswith("994") and len(digits) == 12:
+        op, num = digits[3:5], digits[5:]
+    elif digits.startswith("0") and len(digits) == 10:
+        op, num = digits[1:3], digits[3:]
+    else:
+        return str(val)
+    return f"+994 {op} {num}"
 
 
 def clean_datasets(base_dir: Path = Path(".")):
@@ -35,6 +48,19 @@ def clean_datasets(base_dir: Path = Path(".")):
         orders = orders[orders["amount"].notna()].copy()
         logs.append(("orders_drop_missing_amount", b, len(orders), b - len(orders),
                      "Tamlıq: məbləği boş ('N/A') olan sifarişlər gəlir təhrifinin qarşısını almaq üçün silindi"))
+
+    # 3. Düzgünlük (Validity)
+    if DROP_NEGATIVE_AMOUNT:
+        b = len(orders)
+        orders = orders[orders["amount"] >= 0].copy()
+        logs.append(("orders_drop_negative_amount", b, len(orders), b - len(orders),
+                     "Düzgünlük: mənfi məbləğli (amount < 0) etibarsız sifarişlər silindi"))
+
+    raw_phone = customers["phone"].copy()
+    customers["phone"] = customers["phone"].map(normalize_phone)
+    changed_phone = int((raw_phone != customers["phone"]).sum())
+    logs.append(("customers_phone_standardize", len(customers), len(customers), changed_phone,
+                 "Düzgünlük/Ardıcıllıq: telefon nömrələri vahid '+994 XX XXXXXXX' formatına gətirildi"))
 
     return orders, customers, logs
 
