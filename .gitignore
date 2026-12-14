@@ -1,0 +1,8 @@
+# Xam data faylları repozitoriyaya yüklənmir
+orders_*.csv
+customers_*.jsonl
+data/
+__pycache__/
+*.pyc
+.venv/
+venv/
