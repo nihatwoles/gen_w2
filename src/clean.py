@@ -5,6 +5,7 @@ import pandas as pd
 
 NUMERIC_SID = "2026201231"
 DROP_DUPLICATES = True
+DROP_MISSING_AMOUNT = True
 
 
 def clean_datasets(base_dir: Path = Path(".")):
@@ -12,6 +13,7 @@ def clean_datasets(base_dir: Path = Path(".")):
     customers = pd.read_json(base_dir / f"customers_{NUMERIC_SID}.jsonl", lines=True)
     logs = []
 
+    # 1. Unikallıq (Uniqueness)
     if DROP_DUPLICATES:
         b = len(customers)
         customers = customers.drop_duplicates(subset=["customer_id"], keep="first").copy()
@@ -22,6 +24,17 @@ def clean_datasets(base_dir: Path = Path(".")):
         orders = orders.drop_duplicates().copy()
         logs.append(("orders_deduplicate", b, len(orders), b - len(orders),
                      "Unikallıq: tam eyni dublikat sifariş sətirləri silindi"))
+
+    # 2. Tamlıq (Completeness)
+    missing_email = int(customers["email"].isna().sum())
+    logs.append(("customers_email_check", len(customers), len(customers), missing_email,
+                 "Tamlıq: boş email dəyərləri aşkarlandı; gəlir analitikasına təsir etmədiyi üçün sətirlər saxlanıldı"))
+
+    if DROP_MISSING_AMOUNT:
+        b = len(orders)
+        orders = orders[orders["amount"].notna()].copy()
+        logs.append(("orders_drop_missing_amount", b, len(orders), b - len(orders),
+                     "Tamlıq: məbləği boş ('N/A') olan sifarişlər gəlir təhrifinin qarşısını almaq üçün silindi"))
 
     return orders, customers, logs
 
