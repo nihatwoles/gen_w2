@@ -1,0 +1,12 @@
+addım,əvvəl_sətir,sonra_sətir,təsir_edən_sətir,səbəb
+customers_deduplicate,2260,2231,29,Unikallıq: eyni customer_id-li dublikat müştəri sətirləri silindi
+orders_deduplicate,61638,61231,407,Unikallıq: tam eyni dublikat sifariş sətirləri silindi
+customers_email_check,2231,2231,80,Tamlıq: boş email dəyərləri aşkarlandı; gəlir analitikasına təsir etmədiyi üçün sətirlər saxlanıldı
+orders_drop_missing_amount,61231,61058,173,Tamlıq: məbləği boş ('N/A') olan sifarişlər gəlir təhrifinin qarşısını almaq üçün silindi
+orders_drop_negative_amount,61058,60746,312,Düzgünlük: mənfi məbləğli (amount < 0) etibarsız sifarişlər silindi
+customers_phone_standardize,2231,2231,1496,Düzgünlük/Ardıcıllıq: telefon nömrələri vahid '+994 XX XXXXXXX' formatına gətirildi
+customers_city_normalize,2231,2231,1326,Ardıcıllıq: şəhər adları Unicode NFC + trim + vahid Azərbaycan dili formasına gətirildi
+orders_status_normalize,60746,60746,15185,Ardıcıllıq: status dəyərləri kiçik hərfə gətirildi ('Completed' -> 'completed')
+orders_drop_future_dates,60746,60616,130,Vaxtında olma: 2026-12-31 tarixindən sonrakı gələcək sifarişlər (15.03.2027) silindi
+orders_drop_extreme_outliers,60616,60497,119,Dəqiqlik: 500x artım xətası göstərən ekstremal outlier məbləğlər (amount > 1000 AZN) silindi
+orders_drop_orphan_customers,60497,59699,798,Dəqiqlik/Birləşdirmə: customers cədvəlində tapılmayan müştəri ID-li sifarişlər şəhər analitikasından çıxarıldı
