@@ -1,4 +1,4 @@
-"""Tapşırıq 2: Çirkli datanın təmizlənməsi və cleaning_log.csv yaradılması."""
+"""Tapşırıq 2: Çirkli datanın təmizlənməsi (6 keyfiyyət ölçüsü) və cleaning_log.csv yaradılması."""
 import csv
 import re
 import unicodedata
@@ -7,12 +7,14 @@ import pandas as pd
 
 NUMERIC_SID = "2026201231"
 
-# Şifahi müdafiə üçün asanlıqla dəyişdirilə bilən qaydalar:
+# Şifahi müdafiə üçün təmizləmə qaydaları (istənilən qaydanı dəyişib yenidən icra etmək olar):
 DROP_DUPLICATES = True
 DROP_MISSING_AMOUNT = True
 DROP_NEGATIVE_AMOUNT = True
 DROP_FUTURE_DATES = True
 MAX_VALID_DATE = "2026-12-31"
+DROP_OUTLIERS = True
+OUTLIER_THRESHOLD = 1000.0
 
 CITY_MAP = {
     "bakı": "Bakı",
@@ -48,6 +50,11 @@ def clean_datasets(base_dir: Path = Path(".")):
     orders = pd.read_csv(base_dir / f"orders_{NUMERIC_SID}.csv")
     customers = pd.read_json(base_dir / f"customers_{NUMERIC_SID}.jsonl", lines=True)
     logs = []
+    stats = {
+        "orders_raw_rows": len(orders),
+        "customers_raw_rows": len(customers),
+        "outlier_total_sum": 0.0,
+    }
 
     # 1. Unikallıq (Uniqueness)
     if DROP_DUPLICATES:
@@ -106,7 +113,18 @@ def clean_datasets(base_dir: Path = Path(".")):
         logs.append(("orders_drop_future_dates", b, len(orders), b - len(orders),
                      f"Vaxtında olma: {MAX_VALID_DATE} tarixindən sonrakı gələcək sifarişlər (15.03.2027) silindi"))
 
-    return orders, customers, logs
+    # 6. Dəqiqlik (Accuracy) — 500x ekstremal outlier məbləğlər
+    if DROP_OUTLIERS:
+        b = len(orders)
+        outlier_mask = orders["amount"] > OUTLIER_THRESHOLD
+        stats["outlier_total_sum"] = float(orders.loc[outlier_mask, "amount"].sum())
+        orders = orders[~outlier_mask].copy()
+        logs.append(("orders_drop_extreme_outliers", b, len(orders), b - len(orders),
+                     f"Dəqiqlik: 500x artım xətası göstərən ekstremal outlier məbləğlər (amount > {OUTLIER_THRESHOLD:.0f} AZN) silindi"))
+
+    stats["orders_clean_rows"] = len(orders)
+    stats["customers_clean_rows"] = len(customers)
+    return orders, customers, logs, stats
 
 
 def save_cleaning_log(logs, out_path: Path):
@@ -117,6 +135,13 @@ def save_cleaning_log(logs, out_path: Path):
 
 
 if __name__ == "__main__":
-    _, _, logs = clean_datasets()
+    orders, customers, logs, stats = clean_datasets()
     save_cleaning_log(logs, Path("cleaning_log.csv"))
-    print(f"Təmizləmə jurnalı yazıldı ({len(logs)} addım).")
+    print(f"=== TAPŞIRIQ 2: TƏMİZLƏMƏ JURNALI (M2026201231 / seed={NUMERIC_SID}) ===")
+    print(f"Customers: {stats['customers_raw_rows']} -> {stats['customers_clean_rows']}")
+    print(f"Orders:    {stats['orders_raw_rows']} -> {stats['orders_clean_rows']}")
+    print(f"Silinən ekstremal outlier cəmi: {stats['outlier_total_sum']:,.2f} AZN\n")
+    df_log = pd.DataFrame(logs, columns=["addım", "əvvəl_sətir", "sonra_sətir", "təsir_edən_sətir", "səbəb"])
+    pd.set_option("display.width", 160)
+    pd.set_option("display.max_colwidth", 72)
+    print(df_log.to_string(index=False))
