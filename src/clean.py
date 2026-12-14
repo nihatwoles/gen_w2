@@ -1,13 +1,36 @@
 """Tapşırıq 2: Çirkli datanın təmizlənməsi və cleaning_log.csv yaradılması."""
 import csv
 import re
+import unicodedata
 from pathlib import Path
 import pandas as pd
 
 NUMERIC_SID = "2026201231"
+
+# Şifahi müdafiə üçün asanlıqla dəyişdirilə bilən qaydalar:
 DROP_DUPLICATES = True
 DROP_MISSING_AMOUNT = True
 DROP_NEGATIVE_AMOUNT = True
+DROP_FUTURE_DATES = True
+MAX_VALID_DATE = "2026-12-31"
+
+CITY_MAP = {
+    "bakı": "Bakı",
+    "baku": "Bakı",
+    "baki": "Bakı",
+    "gəncə": "Gəncə",
+    "gence": "Gəncə",
+    "ganja": "Gəncə",
+    "sumqayıt": "Sumqayıt",
+    "sumgait": "Sumqayıt",
+    "lənkəran": "Lənkəran",
+    "lankaran": "Lənkəran",
+}
+
+
+def normalize_city(val: str) -> str:
+    s = unicodedata.normalize("NFC", str(val)).strip().lower()
+    return CITY_MAP.get(s, val)
 
 
 def normalize_phone(val: str) -> str:
@@ -61,6 +84,27 @@ def clean_datasets(base_dir: Path = Path(".")):
     changed_phone = int((raw_phone != customers["phone"]).sum())
     logs.append(("customers_phone_standardize", len(customers), len(customers), changed_phone,
                  "Düzgünlük/Ardıcıllıq: telefon nömrələri vahid '+994 XX XXXXXXX' formatına gətirildi"))
+
+    # 4. Ardıcıllıq (Consistency)
+    raw_city = customers["city"].copy()
+    customers["city"] = customers["city"].map(normalize_city)
+    changed_city = int((raw_city != customers["city"]).sum())
+    logs.append(("customers_city_normalize", len(customers), len(customers), changed_city,
+                 "Ardıcıllıq: şəhər adları Unicode NFC + trim + vahid Azərbaycan dili formasına gətirildi"))
+
+    raw_status = orders["status"].copy()
+    orders["status"] = orders["status"].str.strip().str.lower()
+    changed_status = int((raw_status != orders["status"]).sum())
+    logs.append(("orders_status_normalize", len(orders), len(orders), changed_status,
+                 "Ardıcıllıq: status dəyərləri kiçik hərfə gətirildi ('Completed' -> 'completed')"))
+
+    # 5. Vaxtında olma (Timeliness)
+    orders["order_date"] = pd.to_datetime(orders["order_date"], format="%d.%m.%Y")
+    if DROP_FUTURE_DATES:
+        b = len(orders)
+        orders = orders[orders["order_date"] <= pd.Timestamp(MAX_VALID_DATE)].copy()
+        logs.append(("orders_drop_future_dates", b, len(orders), b - len(orders),
+                     f"Vaxtında olma: {MAX_VALID_DATE} tarixindən sonrakı gələcək sifarişlər (15.03.2027) silindi"))
 
     return orders, customers, logs
 
